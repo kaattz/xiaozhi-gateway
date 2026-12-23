@@ -22,6 +22,7 @@ from app.announcement_audio import (
 )
 from app.arbitration import WakeArbitrationStore, decide_wake
 from app.config import load_announcement_config, load_devices, load_playback_config
+from app.firmware import router as firmware_router
 from app.models import (
     ActiveContextSetRequest,
     AnnouncementFramesResponse,
@@ -43,6 +44,7 @@ from app.session_store import MULTIPLE_ACTIVE_CONTEXTS, SessionStore
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="Xiaozhi Gateway")
+app.include_router(firmware_router)
 logger = logging.getLogger(__name__)
 session_store = SessionStore()
 wake_arbitration_store = WakeArbitrationStore()

@@ -50,7 +50,7 @@ https://github.com/kaattz/xiaozhi-gateway
 `xiaozhi-gateway` add-on 配置页里填写播报和设备信息：
 
 ```yaml
-addon_version: "0.1.17"
+addon_version: "0.1.18"
 announcement_enabled: true
 announcement_provider: doubao
 doubao_app_id: "你的火山语音合成服务 AppID"
@@ -78,7 +78,7 @@ devices:
 
 保存配置并重启 add-on 后，启动脚本会自动生成 `/config/devices.yaml`。不要再手工改 add-on 配置目录里的 `devices.yaml`，下次重启会被配置页内容覆盖。
 
-如果配置页里看不到 `addon_version: "0.1.17"`、播报配置或 HA 播放配置，说明 HA 还在用旧 manifest。到加载项商店右上角菜单执行刷新/检查更新后，再安装或重启。
+请在 HA 加载项信息页确认已安装 0.1.18 或更高版本，再使用 Voice PE 固件下载功能。若商店仍显示旧版本，先刷新仓库并检查更新。
 
 `announcement` 播报模式默认配置：
 
@@ -168,6 +168,18 @@ http://NAS_IP:8125
 http://NAS_IP:8125
 ```
 
+## Voice PE 固件升级
+
+网关只向内网提供当前版本的公开升级包。设备从原网关地址取包，小智云激活和语音连接仍使用原配置。升级由用户在 HA 中选中单台设备后发起，网关没有上传或安装接口。
+
+1. 确认设备使用 v2 双槽分区，引导程序支持回滚，且已安装带发布公钥和 HA 更新实体的固件。首次安装可通过可信的用户级 MCP 入口或 USB 完成。配置 HA MQTT，限制安装主题只允许 HA 发布。
+2. 在发布机用小智固件仓库的 `scripts/package_voice_pe_ota.py` 生成 Voice PE 应用镜像和签名清单。签名私钥留在发布机。整机镜像和 ZIP 不能直接用于 OTA。
+3. 在 `devices.yaml` 同级目录下创建 `firmware/home-assistant-voice-pe/`。HAOS 加载项内对应 `/config/firmware/home-assistant-voice-pe/`，Docker Compose 宿主机对应 `./config/firmware/home-assistant-voice-pe/`。
+4. 先放入按摘要命名的 `<sha256>.bin`，再在同一目录用临时文件原子替换 `manifest.json`。无需重启网关。仅当前清单对应的镜像可下载。
+5. 在 HA 的设备页核对目标版本，设备空闲时选择安装。进度达到 100% 表示写入完成，重启后核对实际运行版本。若回到旧版，先检查设备启动日志和升级包，再手动重试。
+
+清单上限为 4 KiB，镜像上限为 `0x3f0000` 字节。网关检查清单格式、板型、长度和 SHA-256，设备用内置公钥验证签名。出现 404 时检查目录、文件和当前摘要，出现 503 时检查网关读取权限、清单格式和镜像完整性。
+
 ## Wake Arbitration
 
 ESP32 开启 Wake Arbitration 后，会在唤醒词命中时向 gateway 上报结构化字段，不上传唤醒音频：
@@ -205,6 +217,8 @@ ESP32 开启 Wake Arbitration 后，会在唤醒词命中时向 gateway 上报�
 |---|---|
 | `GET /health` | 健康检查 |
 | `GET /devices` | 查看设备和房间配置 |
+| `GET /firmware/home-assistant-voice-pe/manifest.json` | 下载当前 Voice PE 签名清单 |
+| `GET /firmware/home-assistant-voice-pe/<sha256>.bin` | 下载清单对应的应用镜像 |
 | `POST /wake-detected` | 设备上报唤醒 |
 | `POST /session/end` | 设备结束会话 |
 | `GET /active-context` | HA MCP 获取当前房间上下文；多 active 时返回 `multiple_active_contexts` |
